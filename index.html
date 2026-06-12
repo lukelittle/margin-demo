@@ -1,0 +1,846 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>margin-demo — profit maximization through marginal analysis</title>
+  <style>
+    /* ---------- Theme variables (light) ---------- */
+    :root {
+      --bg: #f4f5f7;
+      --surface: #ffffff;
+      --text: #1c2430;
+      --muted: #5d6b7a;
+      --border: #dfe3e8;
+      --grid: #e8ebef;
+      --navy: #012169;          /* deep navy */
+      --accent: #012169;        /* headings / accents */
+      --header-text: #ffffff;
+      /* Series colors, reused across both charts */
+      --series-rev: #00539B;    /* revenue / MR — royal blue */
+      --series-cost: #C84E00;   /* cost / MC — copper */
+      --series-profit: #339898; /* profit / MP — teal */
+      --formula-bg: #eef2f8;
+    }
+
+    /* ---------- Theme variables (dark) ---------- */
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0c1322;
+        --surface: #141d30;
+        --text: #e6ebf2;
+        --muted: #9aa7b6;
+        --border: #283449;
+        --grid: #223049;
+        --navy: #0a2a6b;
+        --accent: #8fb4ff;
+        --header-text: #ffffff;
+        /* Lightened series colors for legibility on dark */
+        --series-rev: #5B9BD5;
+        --series-cost: #F08A3C;
+        --series-profit: #4FB5B5;
+        --formula-bg: #16233c;
+      }
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Visually-hidden helper for screen readers */
+    .sr-only {
+      position: absolute;
+      width: 1px; height: 1px;
+      padding: 0; margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* ---------- Header band ---------- */
+    header {
+      background: var(--navy);
+      color: var(--header-text);
+      padding: 28px 20px;
+      text-align: center;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 1.9rem;
+      letter-spacing: -0.01em;
+    }
+    header p {
+      margin: 8px auto 0;
+      max-width: 640px;
+      font-size: 1rem;
+      opacity: 0.9;
+    }
+
+    /* ---------- Layout column ---------- */
+    main {
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 28px 20px 64px;
+    }
+
+    section { margin-top: 40px; }
+    section:first-child { margin-top: 28px; }
+
+    h2 {
+      color: var(--accent);
+      font-size: 1.3rem;
+      margin: 0 0 12px;
+    }
+
+    p.lede { color: var(--text); }
+    p.note { color: var(--muted); font-size: 0.95rem; }
+
+    /* ---------- Controls ---------- */
+    .controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px 24px;
+    }
+    .control label {
+      display: block;
+      font-size: 0.92rem;
+      font-weight: 600;
+      margin-bottom: 8px;
+      color: var(--text);
+    }
+    .control label .val {
+      color: var(--accent);
+      font-weight: 700;
+    }
+    .control input[type="range"] {
+      width: 100%;
+      accent-color: var(--series-rev);
+      cursor: pointer;
+    }
+
+    /* ---------- Example presets ---------- */
+    .presets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .preset {
+      font: inherit;
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--text);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 8px 16px;
+      cursor: pointer;
+      transition: border-color 0.12s, background 0.12s;
+    }
+    .preset:hover { border-color: var(--series-rev); }
+    .preset:focus-visible { outline: 2px solid var(--series-rev); outline-offset: 2px; }
+    .preset.active {
+      background: var(--series-rev);
+      border-color: var(--series-rev);
+      color: #fff;
+    }
+    .scenario {
+      margin: 14px 0 0;
+      font-size: 0.97rem;
+      color: var(--text);
+    }
+    .scenario strong { color: var(--accent); }
+
+    /* ---------- Result cards ---------- */
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px 14px;
+      text-align: center;
+    }
+    .card .big {
+      font-size: 1.7rem;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.1;
+    }
+    .card .lbl {
+      margin-top: 6px;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    /* ---------- Live plain-English readout ---------- */
+    .readout {
+      margin: 16px 0 0;
+      padding: 14px 16px;
+      background: var(--formula-bg);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--series-profit);
+      border-radius: 10px;
+      font-size: 0.97rem;
+    }
+    .readout strong { color: var(--accent); }
+
+    /* ---------- Custom legend ---------- */
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      margin-bottom: 10px;
+      font-size: 0.9rem;
+    }
+    .legend .item { display: flex; align-items: center; gap: 7px; }
+    .legend .swatch {
+      width: 14px; height: 14px;
+      border-radius: 3px;
+      display: inline-block;
+    }
+    .legend .swatch.dashed {
+      background: repeating-linear-gradient(
+        90deg, var(--series-cost) 0 4px, transparent 4px 7px);
+      border: 0;
+    }
+
+    /* ---------- Chart wrapper ---------- */
+    .chart-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+    }
+    .chart-box {
+      position: relative;
+      height: 340px;
+      width: 100%;
+    }
+
+    /* ---------- Takeaway / formula box ---------- */
+    .formula-box {
+      background: var(--formula-bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 20px 22px;
+    }
+    .formula-box .eq {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: var(--accent);
+      margin: 0 0 10px;
+    }
+
+    /* ---------- Glossary ---------- */
+    .glossary { display: grid; gap: 12px; }
+    .term {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+    .term h3 {
+      margin: 0 0 4px;
+      font-size: 1rem;
+      color: var(--accent);
+    }
+    .term .formula {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.88rem;
+      color: var(--muted);
+      margin: 0 0 6px;
+    }
+    .term p { margin: 0; font-size: 0.94rem; }
+
+    /* ---------- Footer ---------- */
+    footer {
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 24px 20px 48px;
+      color: var(--muted);
+      font-size: 0.86rem;
+      border-top: 1px solid var(--border);
+    }
+    footer a { color: var(--series-rev); }
+
+    /* ---------- Responsive ---------- */
+    @media (max-width: 620px) {
+      .controls { grid-template-columns: 1fr; }
+      .cards { grid-template-columns: repeat(2, 1fr); }
+      .chart-box { height: 280px; }
+      header h1 { font-size: 1.55rem; }
+    }
+    @media (max-width: 360px) {
+      .cards { grid-template-columns: 1fr; }
+      .chart-box { height: 240px; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Screen-reader summary of the whole interactive -->
+  <p class="sr-only" id="srSummary"></p>
+
+  <header>
+    <h1>margin-demo</h1>
+    <p>An interactive explainer for how a business finds the quantity that maximizes profit — by comparing what the next unit earns against what it costs.</p>
+  </header>
+
+  <main>
+    <!-- Intro -->
+    <section>
+      <p class="lede">
+        Imagine you make one more unit of something. If that next unit brings in
+        more money than it costs to make, you come out ahead — so make it. Keep
+        going while that's true. The moment the next unit earns exactly what it
+        costs, you stop: you've squeezed out all the profit there is. That single
+        idea — <strong>keep going while the next unit earns more than it costs,
+        stop when they're equal</strong> — is the whole game. Drag the sliders
+        below and watch where that balance point lands.
+      </p>
+    </section>
+
+    <!-- Example presets -->
+    <section aria-labelledby="examples-h">
+      <h2 id="examples-h">Start with an example</h2>
+      <p class="note">
+        Pick a scenario to load it into the sliders, then drag to explore. Each
+        one tells a different story about where the sweet spot lands and why.
+      </p>
+      <div class="presets" id="presets">
+        <button type="button" class="preset" data-a="100" data-b="2" data-f="200" data-c="20"
+          data-story="<strong>Defaults.</strong> Back to the starting numbers — a balanced example to compare the others against.">Defaults</button>
+        <button type="button" class="preset" data-a="60" data-b="2" data-f="40" data-c="8"
+          data-story="<strong>Coffee cart.</strong> Cheap to make, low overhead — but thin margins, so the sweet spot is a fairly high volume of cups.">Coffee cart</button>
+        <button type="button" class="preset" data-a="120" data-b="1.5" data-f="600" data-c="2"
+          data-story="<strong>Software seat.</strong> Almost free to serve one more user, but huge fixed costs. Watch how the fixed cost dents profit yet never moves the best quantity.">Software seat</button>
+        <button type="button" class="preset" data-a="140" data-b="4" data-f="200" data-c="20"
+          data-story="<strong>Concert tickets.</strong> People will pay a lot, but demand drops off fast as you add seats — so you stop well short of filling the hall.">Concert tickets</button>
+        <button type="button" class="preset" data-a="110" data-b="3" data-f="100" data-c="50"
+          data-story="<strong>Handmade goods.</strong> Each one is expensive to produce, so the sweet spot is a small batch sold at a high price.">Handmade goods</button>
+      </div>
+      <p class="scenario" id="scenario" hidden></p>
+    </section>
+
+    <!-- Controls -->
+    <section aria-labelledby="controls-h">
+      <h2 id="controls-h">Your levers</h2>
+      <div class="controls">
+        <div class="control">
+          <label for="a">Choke price a — <span class="val" id="a-val">$100</span>
+            <span class="sr-only">the price at which customers stop buying</span>
+          </label>
+          <input type="range" id="a" min="40" max="160" step="1" value="100" />
+        </div>
+        <div class="control">
+          <label for="b">Demand slope b — <span class="val" id="b-val">2</span>
+            <span class="sr-only">how fast price falls as quantity rises</span>
+          </label>
+          <input type="range" id="b" min="1" max="5" step="0.5" value="2" />
+        </div>
+        <div class="control">
+          <label for="F">Fixed cost F — <span class="val" id="F-val">$200</span>
+            <span class="sr-only">costs you pay no matter how much you make</span>
+          </label>
+          <input type="range" id="F" min="0" max="600" step="20" value="200" />
+        </div>
+        <div class="control">
+          <label for="c">Unit cost c — <span class="val" id="c-val">$20</span>
+            <span class="sr-only">cost to make one additional unit</span>
+          </label>
+          <input type="range" id="c" min="0" max="80" step="2" value="20" />
+        </div>
+      </div>
+    </section>
+
+    <!-- Result cards -->
+    <section aria-labelledby="results-h">
+      <h2 id="results-h" class="sr-only">Results</h2>
+      <div class="cards">
+        <div class="card">
+          <div class="big" id="card-q">20</div>
+          <div class="lbl">Best quantity q*</div>
+        </div>
+        <div class="card">
+          <div class="big" id="card-p">$60</div>
+          <div class="lbl">Price p*</div>
+        </div>
+        <div class="card">
+          <div class="big" id="card-profit">$600</div>
+          <div class="lbl">Max profit</div>
+        </div>
+        <div class="card">
+          <div class="big" id="card-mrmc">$20</div>
+          <div class="lbl">MR = MC at</div>
+        </div>
+      </div>
+      <p class="readout" id="readout"></p>
+    </section>
+
+    <!-- Chart 1: Totals -->
+    <section aria-labelledby="totals-h">
+      <h2 id="totals-h">The big picture: revenue, cost, and profit</h2>
+      <p class="note">
+        Revenue is a <strong>hump</strong> — it climbs as you sell more, peaks,
+        then falls as you have to drop prices to move extra units. Cost is a
+        straight <strong>line</strong> rising steadily. Profit is the
+        <strong>gap</strong> between them, and it's tallest at exactly one
+        quantity: that's your sweet spot.
+      </p>
+      <div class="chart-card">
+        <div class="legend" aria-hidden="true">
+          <span class="item"><span class="swatch" style="background:var(--series-rev)"></span>Revenue R(q)</span>
+          <span class="item"><span class="swatch dashed"></span>Cost C(q)</span>
+          <span class="item"><span class="swatch" style="background:var(--series-profit)"></span>Profit P(q)</span>
+        </div>
+        <div class="chart-box">
+          <canvas id="totalsChart" role="img"
+            aria-label="Line chart of revenue, cost, and profit versus quantity. Revenue rises and falls in a hump, cost rises in a straight line, and profit peaks at the best quantity."></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- Chart 2: Marginals -->
+    <section aria-labelledby="marg-h">
+      <h2 id="marg-h">The decision rule: marginal revenue vs. marginal cost</h2>
+      <p class="note">
+        "Marginal" just means <strong>for the next unit</strong>. Marginal
+        revenue (MR) is what that next unit adds to your income; it declines as
+        you sell more. Marginal cost (MC) is what it adds to your spending; here
+        it's flat. Make the unit while MR is above MC. Where the two lines
+        <strong>cross</strong> — where marginal profit hits zero — is the best
+        quantity.
+      </p>
+      <div class="chart-card">
+        <div class="legend" aria-hidden="true">
+          <span class="item"><span class="swatch" style="background:var(--series-rev)"></span>Marginal revenue MR</span>
+          <span class="item"><span class="swatch dashed"></span>Marginal cost MC</span>
+          <span class="item"><span class="swatch" style="background:var(--series-profit)"></span>Marginal profit MP</span>
+        </div>
+        <div class="chart-box">
+          <canvas id="margChart" role="img"
+            aria-label="Line chart of marginal revenue, marginal cost, and marginal profit versus quantity. Marginal revenue declines, marginal cost is flat, and marginal profit declines through zero at the best quantity."></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- Takeaway -->
+    <section aria-labelledby="take-h">
+      <h2 id="take-h">The takeaway</h2>
+      <div class="formula-box">
+        <p class="eq">q* = (a − c) / (2b)</p>
+        <p style="margin:0;">
+          The best quantity depends only on the choke price, the unit cost, and
+          the demand slope. Notice what's missing: <strong>fixed cost F</strong>.
+          Raising F shrinks your profit, but it never moves q* or p* — a sunk
+          cost shouldn't change how much you make. Sliding the levers to see
+          what moves and what doesn't is exactly what people mean by
+          <strong>sensitivity analysis</strong>.
+        </p>
+      </div>
+    </section>
+
+    <!-- Glossary -->
+    <section aria-labelledby="gloss-h">
+      <h2 id="gloss-h">Every concept, defined</h2>
+      <div class="glossary">
+        <div class="term">
+          <h3>Demand curve / demand function</h3>
+          <p class="formula">p(q) = a − b·q</p>
+          <p>This tells you the price customers will pay for a given quantity.
+            Sell very little and you can charge near the choke price a; flood the
+            market and the price you can get drops. The slope b is how quickly
+            that happens.</p>
+        </div>
+        <div class="term">
+          <h3>Revenue curve / revenue function</h3>
+          <p class="formula">R(q) = p·q = a·q − b·q²</p>
+          <p>Revenue is total money coming in: price times quantity. Because
+            selling more forces the price down, revenue doesn't rise forever — it
+            climbs, peaks, then falls, tracing a hump.</p>
+        </div>
+        <div class="term">
+          <h3>Cost function</h3>
+          <p class="formula">C(q) = F + c·q</p>
+          <p>Total cost is a fixed part F you pay regardless of output, plus a
+            variable part that grows by c for every unit you make. On a chart it's
+            a straight line starting at F.</p>
+        </div>
+        <div class="term">
+          <h3>Profit function</h3>
+          <p class="formula">P(q) = R(q) − C(q)</p>
+          <p>Profit is simply what's left after costs: revenue minus cost. It's
+            the vertical gap between the revenue hump and the cost line, and the
+            whole point of this tool is to find where that gap is widest.</p>
+        </div>
+        <div class="term">
+          <h3>Marginal analysis</h3>
+          <p class="formula">change from one more unit</p>
+          <p>Instead of looking at totals, marginal analysis looks at the effect
+            of the <em>next</em> unit. It reframes "how much should I make?" into
+            a series of small yes/no decisions: is this next unit worth it? That
+            shift makes the answer much easier to see.</p>
+        </div>
+        <div class="term">
+          <h3>Marginal revenue (MR)</h3>
+          <p class="formula">MR(q) = a − 2b·q</p>
+          <p>The extra revenue from selling one more unit. It starts high and
+            declines, because each additional unit not only sells for less but
+            also nudges down the price on everything else you sell.</p>
+        </div>
+        <div class="term">
+          <h3>Marginal cost (MC)</h3>
+          <p class="formula">MC(q) = c</p>
+          <p>The extra cost of making one more unit. In this simple model it's
+            constant — every unit costs the same c to produce — so it shows up as
+            a flat line.</p>
+        </div>
+        <div class="term">
+          <h3>Marginal profit (MP)</h3>
+          <p class="formula">MP(q) = MR − MC = a − 2b·q − c</p>
+          <p>The extra profit from one more unit — what marginal revenue adds
+            minus what marginal cost takes away. The rule is simple: make the unit
+            only if MP is greater than zero. When MP hits zero, MR equals MC and
+            you've reached the best quantity; past that, MP goes negative and each
+            unit loses money.</p>
+        </div>
+        <div class="term">
+          <h3>Sensitivity analysis</h3>
+          <p class="formula">what moves when you change an input?</p>
+          <p>Changing one input at a time to see how the answer responds. Here,
+            raising the unit cost lowers the best quantity, while raising the fixed
+            cost lowers profit but leaves the best quantity untouched. Spotting
+            which levers matter — and which don't — is the practical payoff.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    Charts by <a href="https://www.chartjs.org/" target="_blank" rel="noopener">Chart.js</a>.
+    To run: open <code>index.html</code> in any browser, or host it free on
+    GitHub Pages.
+  </footer>
+
+  <!-- Chart.js v4 UMD build from CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script>
+    // ---------- State ----------
+    const state = { a: 100, b: 2, F: 200, c: 20 };
+
+    // ---------- Model ----------
+    const SAMPLES = 40;
+
+    function priceAt(q)   { return state.a - state.b * q; }
+    function revenueAt(q) { return state.a * q - state.b * q * q; }
+    function costAt(q)    { return state.F + state.c * q; }
+    function profitAt(q)  { return revenueAt(q) - costAt(q); }
+    function mrAt(q)      { return state.a - 2 * state.b * q; }
+    function mcAt()       { return state.c; }
+    function mpAt(q)      { return mrAt(q) - mcAt(); }
+
+    // Closed-form optimum
+    function optimum() {
+      let qStar = (state.a - state.c) / (2 * state.b);
+      if (qStar < 0) qStar = 0;
+      const pStar = state.a - state.b * qStar;
+      const maxProfit = pStar * qStar - (state.F + state.c * qStar);
+      return { qStar, pStar, maxProfit, mrmc: state.c };
+    }
+
+    // Quantity sample points from 0 to a/b (price hits zero)
+    function qPoints() {
+      const qMax = state.a / state.b;
+      const pts = [];
+      for (let i = 0; i <= SAMPLES; i++) {
+        pts.push((qMax * i) / SAMPLES);
+      }
+      return pts;
+    }
+
+    // Ordinal suffix for the readout sentence (1st, 2nd, 3rd, 21st, ...)
+    function ordinal(n) {
+      const s = ['th', 'st', 'nd', 'rd'];
+      const v = n % 100;
+      return n + (s[(v - 20) % 10] || s[v] || s[0]);
+    }
+
+    // ---------- Color helpers (read CSS vars for Chart.js) ----------
+    function cssVar(name) {
+      return getComputedStyle(document.documentElement)
+        .getPropertyValue(name).trim();
+    }
+    function palette() {
+      return {
+        text:    cssVar('--text'),
+        muted:   cssVar('--muted'),
+        surface: cssVar('--surface'),
+        grid:    cssVar('--grid'),
+        rev:    cssVar('--series-rev'),
+        cost:   cssVar('--series-cost'),
+        profit: cssVar('--series-profit'),
+      };
+    }
+
+    // ---------- Chart construction ----------
+    let totalsChart, margChart;
+
+    // Plugin: draw a vertical "best quantity" marker line at q*.
+    // The same line appears on both charts, so you can see the profit gap is
+    // widest and the MR/MC lines cross at the very same quantity.
+    const qStarLine = {
+      id: 'qStarLine',
+      afterDatasetsDraw(chart) {
+        const q = chart.$qStar;
+        if (q == null || !isFinite(q)) return;
+        const x = chart.scales.x;
+        const area = chart.chartArea;
+        if (q < x.min || q > x.max) return;
+        const px = x.getPixelForValue(q);
+        const ctx = chart.ctx;
+        const ink = palette().muted;
+        ctx.save();
+        // dashed vertical line
+        ctx.beginPath();
+        ctx.setLineDash([4, 4]);
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = ink;
+        ctx.moveTo(px, area.top);
+        ctx.lineTo(px, area.bottom);
+        ctx.stroke();
+        // label chip at the top
+        ctx.setLineDash([]);
+        const text = 'best q = ' + Math.round(q);
+        ctx.font = '600 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        const tw = ctx.measureText(text).width;
+        const pad = 6;
+        let bx = px + 6;
+        if (bx + tw + pad * 2 > area.right) bx = px - 6 - tw - pad * 2; // flip if near edge
+        ctx.fillStyle = palette().surface;
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.roundRect(bx, area.top + 4, tw + pad * 2, 20, 5);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = palette().text;
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text, bx + pad, area.top + 4 + 10);
+        ctx.restore();
+      },
+    };
+
+    function baseOptions(yTitle) {
+      const p = palette();
+      return {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              title: (items) => 'q = ' + Math.round(items[0].parsed.x),
+              label: (item) => item.dataset.label + ': ' + Math.round(item.parsed.y),
+            },
+          },
+        },
+        scales: {
+          x: {
+            type: 'linear',
+            title: { display: true, text: 'Quantity q', color: p.muted },
+            ticks: { color: p.muted, callback: (v) => Math.round(v) },
+            grid: { color: p.grid },
+          },
+          y: {
+            title: { display: true, text: yTitle, color: p.muted },
+            ticks: { color: p.muted, callback: (v) => Math.round(v) },
+            grid: { color: p.grid },
+          },
+        },
+      };
+    }
+
+    function lineDataset(label, color, dashed) {
+      return {
+        label,
+        data: [],
+        borderColor: color,
+        backgroundColor: color,
+        borderWidth: 2,
+        borderDash: dashed ? [6, 5] : [],
+        pointRadius: 0,
+        tension: 0.25,
+      };
+    }
+
+    function buildCharts() {
+      const p = palette();
+      const t = document.getElementById('totalsChart').getContext('2d');
+      const m = document.getElementById('margChart').getContext('2d');
+
+      totalsChart = new Chart(t, {
+        type: 'line',
+        data: {
+          datasets: [
+            lineDataset('Revenue', p.rev, false),
+            lineDataset('Cost', p.cost, true),
+            lineDataset('Profit', p.profit, false),
+          ],
+        },
+        options: baseOptions('Dollars'),
+        plugins: [qStarLine],
+      });
+
+      margChart = new Chart(m, {
+        type: 'line',
+        data: {
+          datasets: [
+            lineDataset('Marginal revenue', p.rev, false),
+            lineDataset('Marginal cost', p.cost, true),
+            lineDataset('Marginal profit', p.profit, false),
+          ],
+        },
+        options: baseOptions('Dollars per unit'),
+        plugins: [qStarLine],
+      });
+    }
+
+    // ---------- Recompute & redraw ----------
+    function recompute() {
+      const qs = qPoints();
+      const o = optimum();
+
+      // Marker line position (shared by both charts)
+      totalsChart.$qStar = o.qStar;
+      margChart.$qStar = o.qStar;
+
+      // Totals
+      totalsChart.data.datasets[0].data = qs.map(q => ({ x: q, y: revenueAt(q) }));
+      totalsChart.data.datasets[1].data = qs.map(q => ({ x: q, y: costAt(q) }));
+      totalsChart.data.datasets[2].data = qs.map(q => ({ x: q, y: profitAt(q) }));
+      totalsChart.update();
+
+      // Marginals
+      margChart.data.datasets[0].data = qs.map(q => ({ x: q, y: mrAt(q) }));
+      margChart.data.datasets[1].data = qs.map(q => ({ x: q, y: mcAt() }));
+      margChart.data.datasets[2].data = qs.map(q => ({ x: q, y: mpAt(q) }));
+      margChart.update();
+
+      // Cards
+      document.getElementById('card-q').textContent = Math.round(o.qStar);
+      document.getElementById('card-p').textContent = '$' + Math.round(o.pStar);
+      document.getElementById('card-profit').textContent = '$' + Math.round(o.maxProfit);
+      document.getElementById('card-mrmc').textContent = '$' + Math.round(o.mrmc);
+
+      // Live plain-English readout — ties the numbers to the core idea
+      const qR = Math.round(o.qStar);
+      const pR = Math.round(o.pStar);
+      const profR = Math.round(o.maxProfit);
+      let story;
+      if (qR <= 0) {
+        story = 'At these settings, even the first unit would cost more to make ' +
+          'than customers are willing to pay — so the profit-maximizing move is ' +
+          'to make <strong>nothing</strong>.';
+      } else {
+        story = 'Right now: make <strong>' + qR + ' units</strong> and sell them ' +
+          'at <strong>$' + pR + '</strong> each, for a profit of <strong>$' + profR +
+          '</strong>. The ' + ordinal(qR) + ' unit is the last one that still pays ' +
+          'for itself — make one more and it would lose money.';
+      }
+      document.getElementById('readout').innerHTML = story;
+
+      // Screen-reader summary
+      document.getElementById('srSummary').textContent =
+        'At the current settings, the profit-maximizing quantity is ' +
+        Math.round(o.qStar) + ' units at a price of $' + Math.round(o.pStar) +
+        ', giving a maximum profit of $' + Math.round(o.maxProfit) +
+        '. Marginal revenue equals marginal cost at $' + Math.round(o.mrmc) + '.';
+    }
+
+    // ---------- Wire up sliders ----------
+    function fmtLabel(key, value) {
+      if (key === 'b') return String(value);            // slope, no $
+      return '$' + Math.round(value);
+    }
+
+    // Reflect a slider's value into its label
+    function syncLabel(key) {
+      document.getElementById(key + '-val').textContent = fmtLabel(key, state[key]);
+    }
+
+    ['a', 'b', 'F', 'c'].forEach((key) => {
+      const input = document.getElementById(key);
+      input.addEventListener('input', () => {
+        state[key] = parseFloat(input.value);
+        syncLabel(key);
+        clearScenario();       // a manual tweak means we've left the preset
+        recompute();
+      });
+      syncLabel(key);          // initialize displayed label
+    });
+
+    // ---------- Example presets ----------
+    const scenarioEl = document.getElementById('scenario');
+
+    function clearScenario() {
+      document.querySelectorAll('.preset.active')
+        .forEach((b) => b.classList.remove('active'));
+      scenarioEl.hidden = true;
+      scenarioEl.innerHTML = '';
+    }
+
+    document.querySelectorAll('.preset').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        // Load the scenario's values into state, the sliders, and the labels
+        const vals = { a: btn.dataset.a, b: btn.dataset.b, F: btn.dataset.f, c: btn.dataset.c };
+        ['a', 'b', 'F', 'c'].forEach((key) => {
+          state[key] = parseFloat(vals[key]);
+          document.getElementById(key).value = state[key];
+          syncLabel(key);
+        });
+        recompute();
+        // Highlight the active button and show its one-line story
+        clearScenario();
+        btn.classList.add('active');
+        scenarioEl.innerHTML = btn.dataset.story;
+        scenarioEl.hidden = false;
+      });
+    });
+
+    // ---------- Re-theme charts if the OS switches light/dark ----------
+    if (window.matchMedia) {
+      window.matchMedia('(prefers-color-scheme: dark)')
+        .addEventListener('change', () => {
+          // Rebuild with fresh palette so axis colors update
+          totalsChart.destroy();
+          margChart.destroy();
+          buildCharts();
+          recompute();
+        });
+    }
+
+    // ---------- Boot ----------
+    buildCharts();
+    recompute();
+  </script>
+</body>
+</html>
